@@ -1,19 +1,34 @@
-import { Module } from "@nestjs/common";
-import { MongooseModule } from "@nestjs/mongoose";
-import { CommunitiesController } from "./communities.controller";
-import { CommunitiesService } from "./communities.service";
-import { Community, CommunitySchema } from "./schemas/community.schema";
-import { Membership, MembershipSchema } from "./schemas/membership.schema";
+import { Module } from '@nestjs/common';
+import { getModelToken } from '@nestjs/mongoose';
+import mongoose from 'mongoose';
+import { CommunitiesController } from './communities.controller';
+import { CommunitiesService } from './communities.service';
+import { Community, CommunitySchema } from './community.schema';
+import { Membership, MembershipSchema } from './membership.schema';
+import { CommunityRolesGuard } from './community-roles.guard';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([
-      { name: Community.name, schema: CommunitySchema },
-      { name: Membership.name, schema: MembershipSchema },
-    ]),
-  ],
   controllers: [CommunitiesController],
-  providers: [CommunitiesService],
-  exports: [CommunitiesService],
+  providers: [
+    {
+      provide: getModelToken(Community.name),
+      useFactory: () =>
+        mongoose.models[Community.name] ||
+        mongoose.model(Community.name, CommunitySchema),
+    },
+    {
+      provide: getModelToken(Membership.name),
+      useFactory: () =>
+        mongoose.models[Membership.name] ||
+        mongoose.model(Membership.name, MembershipSchema),
+    },
+    CommunitiesService,
+    CommunityRolesGuard,
+  ],
+  exports: [
+    CommunitiesService,
+    getModelToken(Community.name),
+    getModelToken(Membership.name),
+  ],
 })
 export class CommunitiesModule {}

@@ -1,18 +1,27 @@
 import 'dotenv/config';
-import { Module, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import dns from 'node:dns';
+import { Global, Module, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import mongoose from 'mongoose';
 import { CommunitiesModule } from './core/communities/communities.module';
 import { UsersModule } from './core/users/users.module';
+import { AuthModule } from './auth/auth.module';
 
+dns.setServers(['8.8.8.8', '1.1.1.1']);
+
+const MONGO_OPTS = { autoSelectFamily: false };
+
+@Global()
 @Module({
-  imports: [CommunitiesModule, UsersModule],
+  imports: [CommunitiesModule, UsersModule, AuthModule],
   providers: [
     {
       provide: 'MONGOOSE_CONNECTION',
       useFactory: async () => {
-        const conn = await mongoose.connect(process.env.MONGODB_URI!);
+        if (mongoose.connection.readyState !== 1) {
+          await mongoose.connect(process.env.MONGODB_URI!, MONGO_OPTS);
+        }
         console.log('MongoDB connected');
-        return conn.connection;
+        return mongoose.connection;
       },
     },
   ],
@@ -21,8 +30,7 @@ import { UsersModule } from './core/users/users.module';
 export class AppModule implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     if (mongoose.connection.readyState !== 1) {
-      await mongoose.connect(process.env.MONGODB_URI!);
-      console.log('MongoDB connected');
+      await mongoose.connect(process.env.MONGODB_URI!, MONGO_OPTS);
     }
   }
 
