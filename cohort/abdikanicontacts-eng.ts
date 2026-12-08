@@ -12,7 +12,8 @@ const member: CohortMember = {
   goals: [
     "Learn TypeScript",
     "Become a Full Stack Software Engineer",
-    "Build real-world applications"
+    "Build real-world applications",
+    "Collaborate with my cohort and learn through code reviews"
   ],
   githubUrl: "https://github.com/abdikanicontacts-eng"
 };
