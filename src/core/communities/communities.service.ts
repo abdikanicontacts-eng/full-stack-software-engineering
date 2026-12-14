@@ -2,96 +2,75 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import mongoose, { Types } from 'mongoose';
-import { AddMemberDto, CreateCommunityDto } from './community.dto';
-import { Community, CommunitySchema } from './community.schema';
-import { Membership, MembershipSchema } from './membership.schema';
+} from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { Model } from "mongoose";
+import { CreateCommunityDto } from "./dto/create-community.dto";
+import { Community } from "./schemas/community.schema";
+import { Membership } from "./schemas/membership.schema";
 
 @Injectable()
 export class CommunitiesService {
-  private readonly communityModel =
-    mongoose.models.Community ||
-    mongoose.model(Community.name, CommunitySchema as any);
+  constructor(
+    @InjectModel(Community.name) private communities: Model<Community>,
+    @InjectModel(Membership.name) private memberships: Model<Membership>,
+  ) {}
 
-  private readonly membershipModel =
-    mongoose.models.Membership ||
-    mongoose.model(Membership.name, MembershipSchema as any);
-
-  private toSlug(name: string): string {
+  private slugify(name: string) {
     return name
       .toLowerCase()
       .trim()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
   }
 
-  async findAll(search?: string) {
-    if (!search) {
-      return this.communityModel.find().lean().exec();
-    }
+  async create(dto: CreateCommunityDto) {
+    try {
+      const community = await this.communities.create({
+        ...dto,
+        slug: this.slugify(dto.name),
+      });
 
-    return this.communityModel
-      .find({ $text: { $search: search } })
-      .lean()
-      .exec();
+      await this.memberships.create({
+        user: dto.createdBy,
+        community: community._id,
+        role: "admin",
+      });
+
+      return community;
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new ConflictException("That name is already taken");
+      }
+      throw err;
+    }
+  }
+
+  findAll(search?: string) {
+    const filter = search ? { $text: { $search: search } } : {};
+    return this.communities.find(filter).sort({ createdAt: -1 }).limit(50).lean();
   }
 
   async findOne(id: string) {
-    const community = await this.communityModel.findById(id).lean().exec();
+    const community = await this.communities.findById(id).lean();
     if (!community) {
-      throw new NotFoundException(`Community with ID ${id} not found`);
+      throw new NotFoundException("Community not found");
     }
     return community;
   }
 
-  async create(data: CreateCommunityDto) {
-    const slug = this.toSlug(data.name);
-
+  async join(communityId: string, userId: string) {
+    await this.findOne(communityId);
     try {
-      const created = await this.communityModel.create({
-        name: data.name,
-        slug,
-        description: data.description ?? '',
-        type: data.type ?? 'general',
+      return await this.memberships.create({
+        user: userId,
+        community: communityId,
       });
-
-      if (data.userId) {
-        await this.membershipModel.create({
-          communityId: created._id,
-          userId: new Types.ObjectId(data.userId),
-          role: 'admin',
-        });
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new ConflictException("Already a member");
       }
-
-      return created.toObject();
-    } catch (error: any) {
-      if (error?.code === 11000) {
-        throw new ConflictException('Community with this slug already exists');
-      }
-      throw error;
-    }
-  }
-
-  async addMember(communityId: string, dto: AddMemberDto) {
-    const community = await this.communityModel.findById(communityId).lean().exec();
-    if (!community) {
-      throw new NotFoundException(`Community with ID ${communityId} not found`);
-    }
-
-    try {
-      const membership = await this.membershipModel.create({
-        communityId: new Types.ObjectId(communityId),
-        userId: new Types.ObjectId(dto.userId),
-        role: 'member',
-      });
-      return membership.toObject();
-    } catch (error: any) {
-      if (error?.code === 11000) {
-        throw new ConflictException('User is already a member of this community');
-      }
-      throw error;
+      throw err;
     }
   }
 }

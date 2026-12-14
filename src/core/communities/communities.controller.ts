@@ -1,43 +1,33 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Inject,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
-import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { CommunitiesService } from './communities.service';
-import { AddMemberDto, CreateCommunityDto } from './community.dto';
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { ParseObjectIdPipe } from "../common/parse-object-id.pipe";
+import { CommunitiesService } from "./communities.service";
+import { CreateCommunityDto } from "./dto/create-community.dto";
+import { JoinCommunityDto } from "./dto/join-community.dto";
 
-@Controller('api/communities')
+@Controller("communities")
 export class CommunitiesController {
-  constructor(
-    @Inject(CommunitiesService)
-    private readonly communitiesService: CommunitiesService,
-  ) {}
+  constructor(private readonly communities: CommunitiesService) {}
 
   @Get()
-  findAll(@Query('search') search?: string) {
-    return this.communitiesService.findAll(search);
+  findAll(@Query("search") search?: string) {
+    return this.communities.findAll(search);
   }
 
-  @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.communitiesService.findOne(id);
+  @Get(":id")
+  findOne(@Param("id", ParseObjectIdPipe) id: string) {
+    return this.communities.findOne(id);
   }
 
   @Post()
-  create(@Body() createCommunityDto: CreateCommunityDto) {
-    return this.communitiesService.create(createCommunityDto);
+  create(@Body() dto: CreateCommunityDto) {
+    return this.communities.create(dto);
   }
 
-  @Post(':id/members')
-  addMember(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @Body() addMemberDto: AddMemberDto,
+  @Post(":id/members")
+  join(
+    @Param("id", ParseObjectIdPipe) id: string,
+    @Body() dto: JoinCommunityDto,
   ) {
-    return this.communitiesService.addMember(id, addMemberDto);
+    return this.communities.join(id, dto.userId);
   }
 }

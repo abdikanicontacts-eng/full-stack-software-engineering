@@ -1,21 +1,19 @@
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
-import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { CreateUserDto } from './create-user.dto';
-import { UsersService } from './users.service';
+import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { ParseObjectIdPipe } from "../common/parse-object-id.pipe";
+import { CreateUserDto } from "./dto/create-user.dto";
+import { UsersService } from "./users.service";
 
-@Controller('api/users')
+@Controller("users")
 export class UsersController {
-  constructor(
-    @Inject(UsersService) private readonly usersService: UsersService,
-  ) {}
+  constructor(private readonly users: UsersService) {}
 
   @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+  create(@Body() dto: CreateUserDto) {
+    return this.users.create(dto);
   }
 
-  @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.usersService.findOne(id);
+  @Get(":id")
+  findOne(@Param("id", ParseObjectIdPipe) id: string) {
+    return this.users.findOne(id);
   }
 }

@@ -2,33 +2,32 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import mongoose from 'mongoose';
-import { CreateUserDto } from './create-user.dto';
-import { User, UserSchema } from './user.schema';
+} from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { Model } from "mongoose";
+import { CreateUserDto } from "./dto/create-user.dto";
+import { User } from "./schemas/user.schema";
 
 @Injectable()
 export class UsersService {
-  private readonly userModel =
-    mongoose.models.User || mongoose.model(User.name, UserSchema as any);
+  constructor(@InjectModel(User.name) private users: Model<User>) {}
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(dto: CreateUserDto) {
     try {
-      const created = await this.userModel.create(createUserDto);
-      return created.toObject() as unknown as User;
-    } catch (error: any) {
-      if (error?.code === 11000) {
-        throw new ConflictException('User with this email already exists');
+      return await this.users.create(dto);
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new ConflictException("User with this email already exists");
       }
-      throw error;
+      throw err;
     }
   }
 
-  async findOne(id: string): Promise<User> {
-    const user = await this.userModel.findById(id).lean().exec();
+  async findOne(id: string) {
+    const user = await this.users.findById(id).lean();
     if (!user) {
-      throw new NotFoundException(`User with ID ${id} not found`);
+      throw new NotFoundException("User not found");
     }
-    return user as unknown as User;
+    return user;
   }
 }
