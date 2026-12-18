@@ -1,14 +1,14 @@
+
 import {
   IsArray,
   IsEmail,
-  IsIn,
   IsOptional,
   IsString,
-  MaxLength,
   MinLength,
+  MaxLength,
   ValidateNested,
-} from "class-validator";
-import { Type } from "class-transformer";
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateSkillDto {
   @IsString()
@@ -48,9 +48,9 @@ export class CreateUserDto {
   @MinLength(1)
   displayName!: string;
 
-  @IsOptional()
-  @IsIn(["member", "admin"])
-  role?: string;
+  @IsString()
+  @MinLength(8)
+  password!: string;
 
   @IsOptional()
   @ValidateNested()
