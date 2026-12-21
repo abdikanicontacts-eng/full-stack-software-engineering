@@ -1,3 +1,4 @@
+
 import {
   BadRequestException,
   ConflictException,
@@ -14,16 +15,30 @@ import { CreateUserDto } from '../core/users/create-user.dto';
 
 @Injectable()
 export class AuthService {
-  private readonly accessSecret = process.env.JWT_ACCESS_SECRET || 'dev_access_secret';
-  private readonly refreshSecret = process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret';
+  private readonly accessSecret =
+    process.env.JWT_ACCESS_SECRET || 'dev_access_secret';
+
+  private readonly refreshSecret =
+    process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret';
 
   constructor(
-    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
-    @Inject(JwtService) private readonly jwtService: JwtService,
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
+
+    @Inject(JwtService)
+    private readonly jwtService: JwtService,
   ) {}
 
-  private async issueTokens(userId: string, email: string) {
-    const payload = { sub: userId, email };
+  private async issueTokens(
+    userId: string,
+    email: string,
+    role: string,
+  ) {
+    const payload = {
+      sub: userId,
+      email,
+      role,
+    };
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
@@ -37,18 +52,28 @@ export class AuthService {
     ]);
 
     const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
-    await this.userModel.findByIdAndUpdate(userId, { refreshTokenHash });
+
+    await this.userModel.findByIdAndUpdate(userId, {
+      refreshTokenHash,
+    });
 
     return { accessToken, refreshToken };
   }
 
-  async register(dto: CreateUserDto & { password?: string; displayName?: string }) {
+  async register(
+    dto: CreateUserDto & {
+      password?: string;
+      displayName?: string;
+    },
+  ) {
     if (!dto.password) {
       throw new BadRequestException('Password is required');
     }
 
     const email = dto.email.toLowerCase().trim();
+
     const existing = await this.userModel.findOne({ email }).lean();
+
     if (existing) {
       throw new ConflictException('Email already in use');
     }
@@ -59,6 +84,7 @@ export class AuthService {
       email.split('@')[0];
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
+
     const created = await this.userModel.create({
       email,
       displayName,
@@ -72,7 +98,12 @@ export class AuthService {
       refreshTokenHash: null,
     });
 
-    const tokens = await this.issueTokens(created._id.toString(), created.email);
+    const tokens = await this.issueTokens(
+      created._id.toString(),
+      created.email,
+      created.role,
+    );
+
     return {
       user: {
         id: created._id.toString(),
@@ -87,6 +118,7 @@ export class AuthService {
 
   async login(emailInput: string, password: string) {
     const email = emailInput.toLowerCase().trim();
+
     const user = await this.userModel
       .findOne({ email })
       .select('+passwordHash +refreshTokenHash');
@@ -96,11 +128,17 @@ export class AuthService {
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
+
     if (!valid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const tokens = await this.issueTokens(user._id.toString(), user.email);
+    const tokens = await this.issueTokens(
+      user._id.toString(),
+      user.email,
+      user.role,
+    );
+
     return {
       user: {
         id: user._id.toString(),
@@ -118,13 +156,20 @@ export class AuthService {
       throw new UnauthorizedException('Missing refresh token');
     }
 
-    let decoded: { sub: string; email: string };
+    let decoded: {
+      sub: string;
+      email: string;
+      role: string;
+    };
+
     try {
       decoded = await this.jwtService.verifyAsync(refreshToken, {
         secret: this.refreshSecret,
       });
     } catch {
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      throw new UnauthorizedException(
+        'Invalid or expired refresh token',
+      );
     }
 
     const user = await this.userModel
@@ -135,12 +180,21 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token revoked');
     }
 
-    const matches = await bcrypt.compare(refreshToken, user.refreshTokenHash);
+    const matches = await bcrypt.compare(
+      refreshToken,
+      user.refreshTokenHash,
+    );
+
     if (!matches) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const tokens = await this.issueTokens(user._id.toString(), user.email);
+    const tokens = await this.issueTokens(
+      user._id.toString(),
+      user.email,
+      user.role,
+    );
+
     return {
       user: {
         id: user._id.toString(),
@@ -158,13 +212,15 @@ export class AuthService {
 
     if (!targetUserId && refreshToken) {
       try {
-        const decoded = await this.jwtService.verifyAsync<{ sub: string }>(
-          refreshToken,
-          { secret: this.refreshSecret },
-        );
+        const decoded = await this.jwtService.verifyAsync<{
+          sub: string;
+        }>(refreshToken, {
+          secret: this.refreshSecret,
+        });
+
         targetUserId = decoded.sub;
       } catch {
-        // Haddii token-ku dhacay, weli cookie-ga waan nadiifinaynaa
+        // Cookie-ga waa la nadiifin karaa xitaa haddii token-ku dhacay.
       }
     }
 

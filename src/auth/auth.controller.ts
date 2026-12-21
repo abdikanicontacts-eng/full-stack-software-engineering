@@ -1,9 +1,17 @@
-import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+
+import {
+  Body,
+  Controller,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './auth.dto';
 import { CreateUserDto } from '../core/users/create-user.dto';
 import { Public } from './public.decorator';
+import { CurrentUser } from './current-user.decorator';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -28,7 +36,9 @@ export class AuthController {
     @Body() body: CreateUserDto & { password?: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { refreshToken, ...data } = await this.authService.register(body);
+    const { refreshToken, ...data } =
+      await this.authService.register(body);
+
     this.setRefreshCookie(res, refreshToken);
     return data;
   }
@@ -39,10 +49,9 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { refreshToken, ...data } = await this.authService.login(
-      dto.email,
-      dto.password,
-    );
+    const { refreshToken, ...data } =
+      await this.authService.login(dto.email, dto.password);
+
     this.setRefreshCookie(res, refreshToken);
     return data;
   }
@@ -54,21 +63,27 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const token = req.cookies?.[REFRESH_COOKIE_NAME];
-    const { refreshToken, ...data } = await this.authService.refresh(token);
+
+    const { refreshToken, ...data } =
+      await this.authService.refresh(token);
+
     this.setRefreshCookie(res, refreshToken);
     return data;
   }
 
-  @Public()
   @Post('logout')
   async logout(
-    @Req() req: Request,
+    @CurrentUser('userId') userId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = req.cookies?.[REFRESH_COOKIE_NAME];
-    const userId = (req as any).user?.userId;
-    const result = await this.authService.logout(token, userId);
-    res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+    const result = await this.authService.logout(undefined, userId);
+
+    res.clearCookie(REFRESH_COOKIE_NAME, {
+      path: '/api/auth',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
+
     return result;
   }
 }

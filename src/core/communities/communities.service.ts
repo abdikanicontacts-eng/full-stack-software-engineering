@@ -1,3 +1,4 @@
+
 import {
   ConflictException,
   Injectable,
@@ -26,12 +27,11 @@ export class CommunitiesService {
       .replace(/(^-|-$)/g, '');
   }
 
-  async create(dto: CreateCommunityDto & { createdBy?: string }, userId: string) {
-    const { createdBy: _ignored, ...safeDto } = dto;
+  async create(dto: CreateCommunityDto, userId: string) {
     try {
       const community = await this.communities.create({
-        ...safeDto,
-        slug: this.slugify(safeDto.name),
+        ...dto,
+        slug: this.slugify(dto.name),
       });
 
       await this.memberships.create({
@@ -56,14 +56,17 @@ export class CommunitiesService {
 
   async findOne(id: string) {
     const community = await this.communities.findById(id).lean();
+
     if (!community) {
       throw new NotFoundException('Community not found');
     }
+
     return community;
   }
 
   async join(communityId: string, userId: string) {
     await this.findOne(communityId);
+
     try {
       return await this.memberships.create({
         userId: new Types.ObjectId(userId),
@@ -80,6 +83,7 @@ export class CommunitiesService {
 
   async update(id: string, dto: Partial<CreateCommunityDto>) {
     const updatePayload: Record<string, any> = { ...dto };
+
     if (dto.name) {
       updatePayload.slug = this.slugify(dto.name);
     }
@@ -91,6 +95,7 @@ export class CommunitiesService {
     if (!updated) {
       throw new NotFoundException('Community not found');
     }
+
     return updated;
   }
 }
